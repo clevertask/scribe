@@ -260,6 +260,20 @@ const builtInCapabilities = [
   }),
   defineScribeDocumentNodeCapability({
     attributes: {
+      attachmentId: { kind: "string" },
+      name: { kind: "string" },
+      mimeType: { kind: "string" },
+      size: { kind: "number" },
+      kind: { kind: "enum", values: ["image", "file"] },
+    },
+    content: { expression: null, kind: "none" },
+    label: "Attachment",
+    nodeType: "attachment",
+    potentialOperations: noOperations,
+    role: "block_atom",
+  }),
+  defineScribeDocumentNodeCapability({
+    attributes: {
       name: { kind: "string", nullable: true },
     },
     content: { expression: null, kind: "none" },

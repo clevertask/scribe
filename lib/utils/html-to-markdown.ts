@@ -1,6 +1,10 @@
 import DOMPurify from "dompurify";
 import TurndownService from "turndown";
 import {
+  attachmentHtmlAttributes,
+  readAttachmentElement,
+} from "../components/Scribe/extension/attachment/schema";
+import {
   normalizeExternalLinkPreviewElement,
   normalizeExternalLinkPreviewsInTree,
 } from "../components/Scribe/extension/external-link-preview/serialization";
@@ -409,6 +413,19 @@ export const html2md = (html: string) => {
   addCalloutRule(service);
   addTableRule(service);
   addExternalLinkPreviewRule(service);
+  service.addRule("scribeAttachment", {
+    filter: (node) => node.nodeName === "DIV" && node.getAttribute("data-type") === "attachment",
+    replacement: (_content, node) => {
+      const attrs = readAttachmentElement(node as HTMLElement);
+      if (!attrs) return "\n\nUnavailable attachment\n\n";
+      const element = document.createElement("div");
+      Object.entries(attachmentHtmlAttributes(attrs)).forEach(([key, value]) =>
+        element.setAttribute(key, value),
+      );
+      element.textContent = attrs.name;
+      return `\n\n${element.outerHTML}\n\n`;
+    },
+  });
 
   const patchLatexSpans = (html: string) => {
     return html.replace(/<span([^>]+data-type="latex"[^>]*)><\/span>/g, "<span$1>•</span>");

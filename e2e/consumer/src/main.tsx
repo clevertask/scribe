@@ -11,6 +11,7 @@ import { Decoration, DecorationSet, EditorView } from "@tiptap/pm/view";
 import { StrictMode, useCallback, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ReadOnlyTaskItemsFixture } from "./read-only-task-items";
+import { AttachmentsFixture } from "./attachments";
 
 const ConsumerDecoration = Extension.create({
   name: "consumerDecoration",
@@ -303,11 +304,18 @@ function App() {
 
 const rootElement = document.getElementById("root");
 const taskItemChecksMode = new URLSearchParams(window.location.search).get("taskItemChecks");
+const attachmentsMode = new URLSearchParams(window.location.search).get("attachments");
 
 if (rootElement) {
   createRoot(rootElement).render(
     <StrictMode>
-      {taskItemChecksMode ? <ReadOnlyTaskItemsFixture mode={taskItemChecksMode} /> : <App />}
+      {attachmentsMode ? (
+        <AttachmentsFixture />
+      ) : taskItemChecksMode ? (
+        <ReadOnlyTaskItemsFixture mode={taskItemChecksMode} />
+      ) : (
+        <App />
+      )}
     </StrictMode>,
   );
 } else {

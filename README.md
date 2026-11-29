@@ -25,6 +25,7 @@ A versatile, block-based rich text editor for diverse applications, built with T
   - [Table Authoring](#table-authoring)
   - [Checkboxes while reading](#checkboxes-while-reading)
   - [Links](#links)
+  - [Attachments](#attachments)
   - [Experimental Table of Contents](#experimental-table-of-contents)
   - [Math Expressions](#math-expressions)
   - [Props](#props)
@@ -511,6 +512,69 @@ const html = convertLegacyMathDelimiters(htmlContent);
 ```
 
 If you already receive HTML from the server, call `convertLegacyMathDelimiters` directly on that HTML before rendering.
+
+## Attachments
+
+The attachment API described here is unreleased source. The published `0.1.38` package does
+not contain it. Publish and verify the next Scribe release before adopting it in an application;
+keep the writing client and headless server on the same exact Scribe/Tiptap versions.
+
+Scribe handles file selection, screenshot paste, drop, progress, retry and cancellation. The host
+application owns storage, authorization, quotas, file validation and durable cleanup. Pass an
+`attachments` object to an owned editor:
+
+```tsx
+import { Scribe, type ScribeAttachmentOptions } from "@clevertask/scribe";
+
+const attachments: ScribeAttachmentOptions = {
+  accept: "image/png,image/jpeg,image/webp,application/pdf,text/plain",
+  upload: (file, { signal, uploadId, onProgress }) =>
+    attachmentService.upload(file, { signal, operationKey: uploadId, onProgress }),
+  resolve: (attachment, { signal, download }) =>
+    attachmentService.resolve(attachment.attachmentId, { signal, download }),
+  cancelUpload: (uploadId) => attachmentService.cancel(uploadId),
+  onPendingChange: (count) => setHasPendingUploads(count > 0),
+};
+
+<Scribe attachments={attachments} />;
+```
+
+`upload` returns `{ attachmentId, name, mimeType, size, kind }`, where `kind` is `image` or `file`
+and `size` is bytes. `uploadId` is a UUID reused for retries of the same file. Progress ranges
+from zero to one. `resolve` returns `{ url, expiresAt? }`; expiry is an absolute timestamp in
+milliseconds. URLs must use HTTP or HTTPS. Image previews are limited to PNG, JPEG and WebP
+metadata; files render as filename/size/download cards. The server must verify the actual file
+content and provide the appropriate download disposition. Native picker `accept` is only a hint.
+
+Only the five durable metadata fields enter JSON/Yjs or HTML. File bytes, temporary placeholders,
+progress and resolved URLs stay local. An upload inserts at its original position, mapped through
+intervening document edits, without moving the current selection. Deleting that location, cancelling
+the upload or disposing its editor aborts the attempt and ignores late completion. Failed attempts
+remain available for retry/cancel and count toward `onPendingChange`. Use that callback alongside
+your document's save state to guard navigation. Do not treat a successful upload or this callback
+as proof that the authoritative document was saved; the host must bind references after persistence.
+
+`cancelUpload` is best-effort cleanup, including failed attempts. The host must also expire orphaned
+uploads and reconcile uncertain network outcomes. There is no offline file queue. Pass attachment
+options with `upload` omitted when temporarily unavailable: readers still resolve existing files,
+and file paste/drop reports an error instead of falling back to base64 image content. Omitting
+`attachments` entirely retains the legacy URL-image behavior for consumers that have not adopted it.
+
+The `attachment` node is always present in `createScribeSchemaExtensions()`. Its headless HTML
+contains `div[data-type="attachment"]` with `data-attachment-id`, `data-name`, `data-mime-type`,
+`data-size` and `data-kind`. HTML/Markdown round trips preserve this markup without signed URLs.
+An exported document remains a reference to a host-authorized file, not a self-contained download.
+The capability manifest marks attachment attributes as read-only; consumers must still enforce
+ownership and reference authorization. Older writers must be blocked from editing documents
+containing nodes they cannot preserve.
+
+For caller-owned editors, replace the schema-only `attachment` extension with
+`createScribeAttachmentExtensions(() => currentAttachmentOptions)`. The getter supplies current
+callbacks without recreating the editor. The `uploadAttachments`, `retryAttachmentUpload` and
+`cancelAttachmentUpload` commands and `getScribePendingAttachments` /
+`subscribeScribeAttachmentUploads` helpers are available for custom controls. Pass matching
+`attachments` options to `<Scribe externalEditor={editor}>` to use its controls; Scribe does not
+replace an external editor's extensions.
 
 ## Roadmap
 

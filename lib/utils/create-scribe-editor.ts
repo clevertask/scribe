@@ -2,8 +2,10 @@ import { Editor, JSONContent } from "@tiptap/core";
 import { initExtensions } from "../components/Scribe/extension";
 import { html2md } from "../utils";
 import type { ExternalLinkPreviewOptions } from "../components/Scribe/extension/external-link-preview";
+import type { ScribeAttachmentOptions } from "../attachments";
 
 export type CreateEditorOptions = {
+  attachments?: ScribeAttachmentOptions;
   content?: string;
   editable?: boolean;
   /**
@@ -24,13 +26,14 @@ export function createScribeEditor({
   content = "",
   editable = false,
   enableUndoRedo,
+  attachments,
   externalLinkPreview,
   onContentChange,
 }: CreateEditorOptions): Editor {
   return new Editor({
     content,
     editable,
-    extensions: initExtensions({ enableUndoRedo, externalLinkPreview }),
+    extensions: initExtensions({ enableUndoRedo, externalLinkPreview, attachments }),
     onUpdate({ editor }) {
       if (onContentChange) {
         onContentChange({

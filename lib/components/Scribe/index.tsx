@@ -1,5 +1,7 @@
 import "katex/dist/katex.css";
 import BarMenu from "../Menu/BarMenu";
+import { AttachmentControls } from "./AttachmentControls";
+import type { ScribeAttachmentOptions } from "../../attachments";
 import CalloutBubbleMenu from "../Menu/CalloutBubbleMenu";
 import LinkBubbleMenu from "../Menu/LinkBubbleMenu";
 import TableBubbleMenu from "../Menu/TableBubbleMenu";
@@ -116,6 +118,8 @@ export interface ScribeRef {
 }
 
 export interface ScribeProps {
+  /** Provider-independent file transport. Files and resolved URLs never enter document content. */
+  attachments?: ScribeAttachmentOptions;
   onContentChange?: (content: ScribeOnChangeContents) => void;
   /**
    * @deprecated Controlled content updates are being phased out. Prefer
@@ -503,6 +507,7 @@ const ScribeEditor = forwardRef<ScribeRef, ScribeEditorProps>((props, ref) => {
     >
       <div className={clsx("scribe-frame", editable && "scribe-frame--editable")}>
         {editor && showBarMenu ? <BarMenu editor={editor} /> : null}
+        <AttachmentControls editor={editor} options={props.attachments} editable={editable} />
         <div
           className={clsx(
             "scribe-content",
@@ -540,6 +545,13 @@ const OwnedScribe = forwardRef<ScribeRef, ScribeProps>((props, ref) => {
   const editorAttributes = editorProps?.editorProps?.attributes;
   const accessibilityPropsRef = useRef({ ariaLabel, editable });
   const taskItemChecksRef = useRef(props.readOnlyTaskItemChecks);
+  const attachmentsRef = useRef(props.attachments);
+  // The attachment extension must use current authorization and host callbacks.
+  // oxlint-disable-next-line react/refs
+  attachmentsRef.current = props.attachments;
+  // The getter is invoked by attachment events, never by editor construction.
+  // oxlint-disable-next-line react/refs
+  const [getAttachments] = useState(() => () => attachmentsRef.current);
   // Node views must read current permissions and callbacks without remounting.
   // oxlint-disable-next-line react/refs
   taskItemChecksRef.current = props.readOnlyTaskItemChecks;
@@ -573,6 +585,7 @@ const OwnedScribe = forwardRef<ScribeRef, ScribeProps>((props, ref) => {
       ...initExtensions(
         { ...props, onTableOfContentsChange: handleTableOfContentsChange },
         taskItemChecksBridge,
+        getAttachments,
       ),
       ...(extensions ?? []),
     ],
