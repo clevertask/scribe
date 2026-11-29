@@ -550,7 +550,6 @@ const OwnedScribe = forwardRef<ScribeRef, ScribeProps>((props, ref) => {
   // oxlint-disable-next-line react/refs
   attachmentsRef.current = props.attachments;
   // The getter is invoked by attachment events, never by editor construction.
-  // oxlint-disable-next-line react/refs
   const [getAttachments] = useState(() => () => attachmentsRef.current);
   // Node views must read current permissions and callbacks without remounting.
   // oxlint-disable-next-line react/refs
