@@ -1,3 +1,5 @@
+import type { Editor } from "@tiptap/core";
+
 import { expect, test, type Locator, type Page } from "./fixtures";
 
 const openEditor = async (page: Page, parameters = "") => {
@@ -200,11 +202,21 @@ test("Emoji insertion replaces only the query and leaves the caret beside surrou
 }) => {
   const { editor, suggestions } = await openEditor(page);
   await page.keyboard.insertText("Before After");
-  await page.keyboard.press("Home");
-  for (let index = 0; index < "Before ".length; index += 1) {
-    await page.keyboard.press("ArrowRight");
-  }
+  // Set up mid-text insertion directly: Home immediately after focus can trigger
+  // ProseMirror's focus-recovery guard instead of positioning the caret.
+  await editor.evaluate((element) => {
+    (element as HTMLElement & { editor: Editor }).editor.commands.setTextSelection(8);
+  });
+  await expect
+    .poll(() =>
+      editor.evaluate((element) => {
+        const { from, to } = (element as HTMLElement & { editor: Editor }).editor.state.selection;
+        return { from, to };
+      }),
+    )
+    .toEqual({ from: 8, to: 8 });
   await page.keyboard.insertText(":mag");
+  await expect(editor).toHaveText("Before :magAfter");
   await expect(suggestions.getByRole("button").first()).toHaveAccessibleName("Insert mag emoji");
   await page.keyboard.press("Enter");
 
