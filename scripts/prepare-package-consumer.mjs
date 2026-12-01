@@ -140,8 +140,8 @@ if (storeDirectory.length === 0) {
   throw new Error("pnpm did not return a package store path");
 }
 
-// The consumer deliberately ignores the root workspace, so carry its release-age
-// policy into this fresh resolution instead of testing packages the update rejects.
+// The consumer ignores the root workspace, so pass the policy explicitly.
+// Keep zero intact to avoid pnpm's default waiting period for new releases.
 const minimumReleaseAge = run(pnpmCommand, ["config", "get", "minimumReleaseAge"], {
   captureOutput: true,
 });
