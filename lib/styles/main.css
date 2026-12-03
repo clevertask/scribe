@@ -572,6 +572,13 @@
   object-fit: contain;
   margin-bottom: 0.5rem;
 }
+.scribe-content .tiptap .scribe-attachment-pending-image {
+  display: block;
+  max-width: min(100%, 24rem);
+  max-height: 16rem;
+  object-fit: contain;
+  margin-bottom: 0.35rem;
+}
 .scribe-content .tiptap .scribe-attachment-image[hidden] {
   display: none;
 }

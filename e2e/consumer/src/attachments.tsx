@@ -16,8 +16,10 @@ export const AttachmentsFixture = () => {
     return {
       accept: "image/png,image/jpeg,image/webp,application/pdf,text/plain",
       onPendingChange: setPending,
-      cancelUpload: async () => {
+      cancelUpload: async (uploadId) => {
         setCancelled((count) => count + 1);
+        const response = await fetch("/__attachment-fixture/" + uploadId, { method: "DELETE" });
+        if (!response.ok) throw new Error(await response.text());
       },
       upload: async (file, { signal, uploadId, onProgress }) => {
         onProgress(0.5);
@@ -36,6 +38,16 @@ export const AttachmentsFixture = () => {
           failed.add(uploadId);
           throw new Error("Connection interrupted. Try again.");
         }
+        const response = await fetch("/__attachment-fixture/" + uploadId, {
+          method: "PUT",
+          headers: {
+            "Content-Type": file.type,
+            "X-Attachment-Name": encodeURIComponent(file.name),
+          },
+          body: file,
+          signal,
+        });
+        if (!response.ok) throw new Error(await response.text());
         onProgress(1);
         return {
           attachmentId: uploadId,
@@ -47,9 +59,7 @@ export const AttachmentsFixture = () => {
       },
       resolve: async (attachment, { download }) => ({
         url:
-          attachment.kind === "image" && !download
-            ? "/link-preview-assets/edward-jacket.svg"
-            : "/attachment-fixture.txt",
+          "/__attachment-fixture/" + attachment.attachmentId + (download ? "?download=true" : ""),
       }),
     };
   }, []);
@@ -57,6 +67,10 @@ export const AttachmentsFixture = () => {
     <Theme>
       <main style={{ maxWidth: 760, margin: "1rem auto", padding: "1rem" }}>
         <h1>Attachments</h1>
+        <p>
+          Files stay in this local demo until its server restarts; attach them again after a
+          restart. Nothing is sent to cloud storage.
+        </p>
         <button type="button" onClick={() => setEditable((value) => !value)}>
           {editable ? "Read document" : "Edit document"}
         </button>

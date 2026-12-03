@@ -544,6 +544,11 @@ Editors with an upload callback expose **Attach files** in the slash menu. Type 
 removes its slash text; dismissing the native picker does not start an upload. The command
 is hidden in read mode and when uploads are unavailable.
 
+PNG, JPEG and WebP uploads show an immediate local thumbnail at their insertion point while
+uploading. This temporary preview stays outside document content and is released when the
+upload completes or is cancelled. Failed uploads keep their preview for retry; completed
+images use the host's authorized URL from `resolve`.
+
 `upload` returns `{ attachmentId, name, mimeType, size, kind }`, where `kind` is `image` or `file`
 and `size` is bytes. `uploadId` is a UUID reused for retries of the same file. Progress ranges
 from zero to one. `resolve` returns `{ url, expiresAt? }`; expiry is an absolute timestamp in

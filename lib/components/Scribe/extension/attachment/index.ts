@@ -21,7 +21,32 @@ type Upload = ScribePendingAttachment & {
   file: File;
   controller: AbortController;
   cancelUpload: ScribeAttachmentOptions["cancelUpload"];
+  previewUrl?: string;
 };
+
+const createPreviewUrl = (file: File): string | undefined => {
+  if (
+    !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+    typeof URL.createObjectURL !== "function" ||
+    typeof URL.revokeObjectURL !== "function"
+  ) {
+    return undefined;
+  }
+  try {
+    return URL.createObjectURL(file);
+  } catch {
+    // A local thumbnail is optional; uploading still works without one.
+    return undefined;
+  }
+};
+
+const releasePreview = (upload: Upload) => {
+  const url = upload.previewUrl;
+  if (!url) return;
+  upload.previewUrl = undefined;
+  URL.revokeObjectURL(url);
+};
+
 type UploadMeta = {
   add?: { id: string; pos: number };
   remove?: string;
@@ -78,6 +103,7 @@ class AttachmentController {
         file,
         controller: new AbortController(),
         cancelUpload: this.getOptions()?.cancelUpload,
+        previewUrl: createPreviewUrl(file),
       };
       this.uploads.set(upload.uploadId, upload);
       this.editor.view.dispatch(
@@ -145,6 +171,7 @@ class AttachmentController {
         .run();
       if (!inserted)
         throw new Error("The file could not be inserted here. Try again or cancel it.");
+      releasePreview(upload);
       this.uploads.delete(upload.uploadId);
       this.editor.view.dispatch(
         this.editor.state.tr.setMeta(attachmentUploadsKey, { remove: upload.uploadId }),
@@ -164,6 +191,7 @@ class AttachmentController {
     const upload = this.uploads.get(id);
     if (!upload) return false;
     upload.controller.abort();
+    releasePreview(upload);
     this.uploads.delete(id);
     if (!this.disposed && !this.editor.isDestroyed) {
       this.editor.view.dispatch(this.editor.state.tr.setMeta(attachmentUploadsKey, { remove: id }));
@@ -364,6 +392,26 @@ export const createScribeAttachmentExtensions = (
                           upload.phase === "failed"
                             ? `[Upload failed: ${upload.name}]`
                             : `[Uploading ${upload.name}…]`;
+                        const previewUrl = upload.previewUrl;
+                        if (previewUrl) {
+                          const image = document.createElement("img");
+                          image.className = "scribe-attachment-pending-image";
+                          image.alt = `Preview of ${upload.name}`;
+                          image.draggable = false;
+                          image.addEventListener("error", () => {
+                            // A previous widget may finish decoding after a retry redraw.
+                            if (
+                              upload.previewUrl !== previewUrl ||
+                              !controller.editor.view.dom.contains(image)
+                            ) {
+                              return;
+                            }
+                            releasePreview(upload);
+                            image.remove();
+                          });
+                          image.src = previewUrl;
+                          placeholder.prepend(image);
+                        }
                         return placeholder;
                       },
                       { key: `${id}:${upload.phase}`, side: -1 },
