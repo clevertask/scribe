@@ -17,7 +17,7 @@ export const safeAttachmentUrl = (url: string): string => {
 export const createAttachmentNodeView = (
   initialNode: ProseMirrorNode,
   getOptions: () => ScribeAttachmentOptions | undefined,
-): NodeView => {
+): NodeView & { synchronize: () => void } => {
   const dom = document.createElement("div");
   dom.className = "scribe-attachment";
   dom.contentEditable = "false";
@@ -48,6 +48,7 @@ export const createAttachmentNodeView = (
   let downloadController: AbortController | undefined;
   let expiryTimer: ReturnType<typeof setTimeout> | undefined;
   let automaticRetryUsed = false;
+  let renderedResolver = getOptions()?.resolve;
 
   const showError = () => {
     status.textContent = "File unavailable";
@@ -59,7 +60,8 @@ export const createAttachmentNodeView = (
     previewController?.abort();
     clearTimeout(expiryTimer);
     const attrs = node.attrs;
-    const options = getOptions();
+    const resolve = getOptions()?.resolve;
+    renderedResolver = resolve;
     if (!isScribeAttachment(attrs)) {
       showError();
       return;
@@ -72,20 +74,27 @@ export const createAttachmentNodeView = (
         ? `${attrs.size} B`
         : `${(attrs.size / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} KB`;
     download.setAttribute("aria-label", `Download ${attrs.name}`);
-    download.disabled = !options?.resolve;
+    download.disabled = !resolve;
     retry.hidden = true;
-    status.textContent = options?.resolve ? "" : "File unavailable";
-    if (attrs.kind !== "image" || !options?.resolve) return;
+    status.textContent = resolve ? "" : "File unavailable";
+    if (attrs.kind !== "image" || !resolve) return;
 
     const controller = new AbortController();
     previewController = controller;
     status.textContent = "Loading image…";
     try {
-      const result = await options.resolve(pickScribeAttachment(attrs), {
+      const result = await resolve(pickScribeAttachment(attrs), {
         signal: controller.signal,
         download: false,
       });
-      if (disposed || controller.signal.aborted || currentSequence !== sequence) return;
+      if (
+        disposed ||
+        controller.signal.aborted ||
+        currentSequence !== sequence ||
+        resolve !== getOptions()?.resolve
+      ) {
+        return;
+      }
       const url = safeAttachmentUrl(result.url);
       image.src = url;
       status.textContent = "";
@@ -97,8 +106,23 @@ export const createAttachmentNodeView = (
         );
       }
     } catch {
-      if (!disposed && !controller.signal.aborted && currentSequence === sequence) showError();
+      if (
+        !disposed &&
+        !controller.signal.aborted &&
+        currentSequence === sequence &&
+        resolve === getOptions()?.resolve
+      ) {
+        showError();
+      }
     }
+  };
+
+  const synchronize = () => {
+    if (disposed || renderedResolver === getOptions()?.resolve) return;
+    downloadController?.abort();
+    image.removeAttribute("src");
+    automaticRetryUsed = false;
+    void refresh();
   };
 
   image.addEventListener("error", () => {
@@ -115,8 +139,8 @@ export const createAttachmentNodeView = (
     void refresh();
   });
   download.addEventListener("click", async () => {
-    const options = getOptions();
-    if (!options?.resolve || !isScribeAttachment(node.attrs)) return;
+    const resolve = getOptions()?.resolve;
+    if (!resolve || !isScribeAttachment(node.attrs)) return;
     downloadController?.abort();
     const controller = new AbortController();
     downloadController = controller;
@@ -124,8 +148,8 @@ export const createAttachmentNodeView = (
     download.disabled = true;
     status.textContent = "Preparing download…";
     try {
-      const result = await options.resolve(attrs, { signal: controller.signal, download: true });
-      if (disposed || controller.signal.aborted) return;
+      const result = await resolve(attrs, { signal: controller.signal, download: true });
+      if (disposed || controller.signal.aborted || resolve !== getOptions()?.resolve) return;
       const anchor = document.createElement("a");
       anchor.href = safeAttachmentUrl(result.url);
       anchor.download = attrs.name;
@@ -134,16 +158,18 @@ export const createAttachmentNodeView = (
       anchor.click();
       status.textContent = "";
     } catch {
-      if (!disposed && !controller.signal.aborted)
+      if (!disposed && !controller.signal.aborted && resolve === getOptions()?.resolve)
         status.textContent = "Download unavailable. Try again.";
     } finally {
-      if (!disposed && !controller.signal.aborted) download.disabled = false;
+      if (!disposed && !controller.signal.aborted && resolve === getOptions()?.resolve)
+        download.disabled = false;
     }
   });
   void refresh();
 
   return {
     dom,
+    synchronize,
     stopEvent: (event) =>
       event.target instanceof Element && Boolean(event.target.closest("button, a")),
     ignoreMutation: () => true,

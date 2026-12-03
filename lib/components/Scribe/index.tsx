@@ -1,6 +1,7 @@
 import "katex/dist/katex.css";
 import BarMenu from "../Menu/BarMenu";
 import { AttachmentControls } from "./AttachmentControls";
+import { synchronizeScribeAttachments } from "./extension/attachment";
 import type { ScribeAttachmentOptions } from "../../attachments";
 import CalloutBubbleMenu from "../Menu/CalloutBubbleMenu";
 import LinkBubbleMenu from "../Menu/LinkBubbleMenu";
@@ -225,6 +226,17 @@ const ScribeEditor = forwardRef<ScribeRef, ScribeEditorProps>((props, ref) => {
     mobile,
     tableOfContentsItemsRef,
   } = props;
+
+  useEffect(() => {
+    let active = true;
+    // A caller-owned editor's getter may be updated by a parent passive effect.
+    queueMicrotask(() => {
+      if (active && !editor.isDestroyed) synchronizeScribeAttachments(editor);
+    });
+    return () => {
+      active = false;
+    };
+  }, [editor, props.attachments?.resolve]);
 
   // Initial content is passed into the editor constructor, so the deprecated
   // content sync effect skips its first run to avoid re-applying the same doc.

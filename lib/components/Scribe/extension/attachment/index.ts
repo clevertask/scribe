@@ -65,6 +65,7 @@ class AttachmentController {
   snapshot = emptySnapshot;
   error: string | undefined;
   readonly uploads = new Map<string, Upload>();
+  readonly synchronizeViews = new Set<() => void>();
   disposed = false;
   constructor(
     readonly editor: Editor,
@@ -263,6 +264,10 @@ export const subscribeScribeAttachmentUploads = (
 export const getScribeAttachmentState = (editor: Editor) =>
   controllers.get(editor)?.snapshot ?? emptySnapshot;
 
+export const synchronizeScribeAttachments = (editor: Editor) => {
+  controllers.get(editor)?.synchronizeViews.forEach((synchronize) => synchronize());
+};
+
 /** The React controls register their own input, never another editor's picker. */
 export const registerScribeAttachmentPicker = (editor: Editor, open: () => void) => {
   filePickers.set(editor, open);
@@ -307,7 +312,18 @@ export const createScribeAttachmentExtensions = (
   return [
     ScribeAttachmentSchema.extend({
       addNodeView() {
-        return ({ node }) => createAttachmentNodeView(node, getOptions);
+        return ({ node }) => {
+          const view = createAttachmentNodeView(node, getOptions);
+          const controller = controllers.get(this.editor);
+          controller?.synchronizeViews.add(view.synchronize);
+          return {
+            ...view,
+            destroy() {
+              controller?.synchronizeViews.delete(view.synchronize);
+              view.destroy?.();
+            },
+          };
+        };
       },
       addCommands() {
         return {
