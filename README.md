@@ -539,6 +539,11 @@ const attachments: ScribeAttachmentOptions = {
 <Scribe attachments={attachments} />;
 ```
 
+Editors with an upload callback expose **Attach files** in the slash menu. Type `/attach`,
+`/upload` or `/file` to open the same picker as the attachment button. Choosing the command
+removes its slash text; dismissing the native picker does not start an upload. The command
+is hidden in read mode and when uploads are unavailable.
+
 `upload` returns `{ attachmentId, name, mimeType, size, kind }`, where `kind` is `image` or `file`
 and `size` is bytes. `uploadId` is a UUID reused for retries of the same file. Progress ranges
 from zero to one. `resolve` returns `{ url, expiresAt? }`; expiry is an absolute timestamp in

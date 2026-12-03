@@ -54,14 +54,9 @@ const renderItems = () => {
         return true;
       }
 
-      if (props.event.key === "Enter") {
-        if (
-          suggestionProps.items.filter((item) =>
-            item.title.toLowerCase().startsWith(suggestionProps.query.toLowerCase()),
-          ).length === 0
-        ) {
-          this.onExit();
-        }
+      if (props.event.key === "Enter" && suggestionProps.items.length === 0) {
+        this.onExit();
+        return false;
       }
 
       return (component?.ref as SlashCommandRef | undefined)?.onKeyDown(props) || false;

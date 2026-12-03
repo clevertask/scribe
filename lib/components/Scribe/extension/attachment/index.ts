@@ -1,4 +1,4 @@
-import type { Editor, Extensions } from "@tiptap/core";
+import type { Editor, Extensions, Range } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import {
@@ -30,6 +30,7 @@ type UploadMeta = {
 };
 const attachmentUploadsKey = new PluginKey<Map<string, number>>("scribeAttachmentUploads");
 const controllers = new WeakMap<Editor, AttachmentController>();
+const filePickers = new WeakMap<Editor, () => void>();
 const emptySnapshot: { pending: ScribePendingAttachment[]; error: string | undefined } = {
   pending: [],
   error: undefined,
@@ -233,6 +234,35 @@ export const subscribeScribeAttachmentUploads = (
 
 export const getScribeAttachmentState = (editor: Editor) =>
   controllers.get(editor)?.snapshot ?? emptySnapshot;
+
+/** The React controls register their own input, never another editor's picker. */
+export const registerScribeAttachmentPicker = (editor: Editor, open: () => void) => {
+  filePickers.set(editor, open);
+  return () => {
+    if (filePickers.get(editor) === open) filePickers.delete(editor);
+  };
+};
+
+export const canOpenScribeAttachmentPicker = (editor: Editor) => {
+  const controller = controllers.get(editor);
+  return Boolean(
+    !editor.isDestroyed &&
+    editor.isEditable &&
+    controller &&
+    !controller.disposed &&
+    controller.getOptions()?.upload &&
+    filePickers.has(editor),
+  );
+};
+
+export const openScribeAttachmentPicker = (editor: Editor, slashRange?: Range) => {
+  if (!canOpenScribeAttachmentPicker(editor)) return false;
+  if (slashRange && !editor.chain().focus().deleteRange(slashRange).run()) return false;
+  // Keep the native chooser in the originating click/key event's user activation.
+  filePickers.get(editor)?.();
+  return true;
+};
+
 export const dismissScribeAttachmentError = (editor: Editor) => {
   const controller = controllers.get(editor);
   if (controller) {

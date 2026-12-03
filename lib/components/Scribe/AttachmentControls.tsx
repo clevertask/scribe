@@ -5,6 +5,8 @@ import {
   getScribeAttachmentState,
   dismissScribeAttachmentError,
   subscribeScribeAttachmentUploads,
+  registerScribeAttachmentPicker,
+  openScribeAttachmentPicker,
 } from "./extension/attachment";
 
 export const AttachmentControls = ({
@@ -16,7 +18,16 @@ export const AttachmentControls = ({
   options?: ScribeAttachmentOptions;
   editable: boolean;
 }) => {
-  const input = useRef<HTMLInputElement>(null);
+  const unregisterPicker = useRef<(() => void) | undefined>(undefined);
+  const setInput = useCallback(
+    (input: HTMLInputElement | null) => {
+      unregisterPicker.current?.();
+      unregisterPicker.current = input
+        ? registerScribeAttachmentPicker(editor, () => input.click())
+        : undefined;
+    },
+    [editor],
+  );
   const subscribe = useCallback(
     (listener: () => void) => subscribeScribeAttachmentUploads(editor, listener),
     [editor],
@@ -39,12 +50,12 @@ export const AttachmentControls = ({
           <button
             type="button"
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => input.current?.click()}
+            onClick={() => openScribeAttachmentPicker(editor)}
           >
             Attach files
           </button>
           <input
-            ref={input}
+            ref={setInput}
             hidden
             type="file"
             multiple

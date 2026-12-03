@@ -2,8 +2,10 @@ import { Editor, Range } from "@tiptap/core";
 import { ReactNode } from "react";
 import { CalloutIcon } from "../../../../icons/CalloutIcon";
 import { selectionHasTableAncestor } from "../resizable-table";
+import { canOpenScribeAttachmentPicker, openScribeAttachmentPicker } from "../attachment";
 
 const TABLE_SLASH_COMMAND_TITLE = "Table";
+const ATTACHMENT_SLASH_COMMAND_TITLE = "Attach files";
 
 export enum SuggestionItemType {
   BASIC_BLOCKS = "Basic",
@@ -220,6 +222,30 @@ export const getSuggestionItems = (props: { query: string; editor: Editor }) => 
       icon: <CalloutIcon className="slash-menu-icon-with-strokes" variant="info" />,
     },
     {
+      title: ATTACHMENT_SLASH_COMMAND_TITLE,
+      description: "Upload an image or document",
+      type: SuggestionItemType.ADVANCED_BLOCKS,
+      command: ({ editor, range }) => {
+        openScribeAttachmentPicker(editor, range);
+      },
+      searchTerms: ["attach", "attachment", "upload", "file", "image", "document"],
+      icon: (
+        <svg
+          className="slash-menu-icon-with-strokes"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+    },
+    {
       title: TABLE_SLASH_COMMAND_TITLE,
       description: "Insert a 3 × 3 table",
       type: SuggestionItemType.ADVANCED_BLOCKS,
@@ -297,6 +323,12 @@ export const getSuggestionItems = (props: { query: string; editor: Editor }) => 
 
   const selectionIsInsideTable = selectionHasTableAncestor(props.editor.state.selection);
   const filteredItems = suggestionItems.filter((item) => {
+    if (
+      item.title === ATTACHMENT_SLASH_COMMAND_TITLE &&
+      !canOpenScribeAttachmentPicker(props.editor)
+    ) {
+      return false;
+    }
     if (selectionIsInsideTable && item.title === TABLE_SLASH_COMMAND_TITLE) {
       return false;
     }

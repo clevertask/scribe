@@ -1,5 +1,76 @@
 import { expect, test } from "@playwright/test";
 
+test("opens the upload alias with Enter and inserts at the slash position", async ({ page }) => {
+  await page.goto("/?attachments=true");
+  const editor = page.getByRole("textbox", { name: "Rich text editor" });
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/upload");
+  await expect(
+    page
+      .getByRole("group", { name: "Block suggestions" })
+      .getByRole("button", { name: "Attach files", exact: true }),
+  ).toBeVisible();
+  const chooserPromise = page.waitForEvent("filechooser");
+  await page.keyboard.press("Enter");
+  const chooser = await chooserPromise;
+  await expect(editor).not.toContainText("/upload");
+  await expect(editor).toContainText("Before.");
+  await expect(editor).toContainText("After.");
+  await chooser.setFiles({
+    name: "slash-notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("notes"),
+  });
+  await expect(page.getByRole("progressbar")).toHaveAttribute("value", "0.5");
+  await editor.locator("p").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Continued");
+  await expect(page.getByRole("button", { name: "Download slash-notes.txt" })).toBeVisible();
+  await expect(editor.locator(":scope > .scribe-attachment + p")).toHaveText("After. Continued");
+  await expect(editor.locator("p").first()).toHaveText("Before.");
+});
+
+test("opens the file alias with a click, cancels cleanly and reuses the toolbar picker", async ({
+  page,
+}) => {
+  await page.goto("/?attachments=true");
+  const editor = page.getByRole("textbox", { name: "Rich text editor" });
+  await editor.locator("p").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/file");
+  const chooserPromise = page.waitForEvent("filechooser");
+  await page
+    .getByRole("group", { name: "Block suggestions" })
+    .getByRole("button", { name: "Attach files", exact: true })
+    .click();
+  const chooser = await chooserPromise;
+  await expect(editor).not.toContainText("/file");
+  await chooser.setFiles([]);
+  await expect(page.getByLabel("Pending uploads", { exact: true })).toHaveText("0");
+  await expect(editor.locator(".scribe-attachment")).toHaveCount(0);
+  const toolbarChooserPromise = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Attach files", exact: true }).click();
+  await (
+    await toolbarChooserPromise
+  ).setFiles({ name: "toolbar.txt", mimeType: "text/plain", buffer: Buffer.from("notes") });
+  await expect(page.getByRole("button", { name: "Download toolbar.txt" })).toBeVisible();
+});
+
+test("omits the attachment command when the host has no upload callback", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Document content" });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  const menu = page.getByRole("group", { name: "Block suggestions" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Attach files", exact: true })).toHaveCount(0);
+});
+
 test("uploads at the original position, saves/reloads and reads/downloads files", async ({
   page,
 }) => {
