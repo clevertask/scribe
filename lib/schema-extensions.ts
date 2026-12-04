@@ -14,6 +14,7 @@ import { ExternalLinkPreviewSchema } from "./components/Scribe/extension/externa
 import Link from "./components/Scribe/extension/extension-link";
 import { ScribeTable } from "./components/Scribe/extension/resizable-table";
 import type { ScribeSchemaExtensionOptions } from "./schema";
+import { ScribeAttachmentSchema } from "./components/Scribe/extension/attachment/schema";
 
 type ScribeSchemaExtensionSet = {
   starterKit: AnyExtension;
@@ -27,6 +28,7 @@ type ScribeSchemaExtensionSet = {
   highlight: AnyExtension;
   link: AnyExtension;
   image: AnyExtension;
+  attachment: AnyExtension;
   emoji: AnyExtension;
   mathematics: AnyExtension;
   typography: AnyExtension;
@@ -70,6 +72,7 @@ export const createScribeSchemaExtensionSet = ({
     },
     allowBase64: true,
   }),
+  attachment: ScribeAttachmentSchema,
   emoji: Emoji.configure({
     emojis: gitHubEmojis,
     enableEmoticons: true,

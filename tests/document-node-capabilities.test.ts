@@ -8,6 +8,7 @@ import {
 } from "../lib/schema";
 
 const expectedScribeNodeTypes = [
+  "attachment",
   "blockquote",
   "blockMath",
   "bulletList",

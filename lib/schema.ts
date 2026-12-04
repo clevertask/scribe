@@ -2,6 +2,9 @@ import type { Extensions } from "@tiptap/core";
 import { createScribeSchemaExtensionSet } from "./schema-extensions";
 
 export * from "./table-transforms.js";
+export { ScribeAttachmentSchema } from "./components/Scribe/extension/attachment/schema.js";
+export { isScribeAttachment, pickScribeAttachment } from "./attachments.js";
+export type { ScribeAttachment } from "./attachments.js";
 
 export {
   createScribeDocumentNodeCapabilityManifest,

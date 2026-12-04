@@ -11,10 +11,13 @@ import { ScribeTableOfContents } from "./tableOfContents";
 import { ExternalLinkPreview } from "./external-link-preview";
 import { createScribeSchemaExtensionSet } from "../../../schema-extensions";
 import type { createReadOnlyTaskItemChecksBridge } from "./read-only-task-item-checks";
+import { createScribeAttachmentExtensions } from "./attachment";
+import type { ScribeAttachmentOptions } from "../../../attachments";
 
 export const initExtensions = (
   props: ScribeProps,
   taskItemChecksBridge?: ReturnType<typeof createReadOnlyTaskItemChecksBridge>,
+  getAttachments?: () => ScribeAttachmentOptions | undefined,
 ) => {
   const {
     items: getCustomSlashCommandItems,
@@ -76,6 +79,7 @@ export const initExtensions = (
     SelectedText,
     schemaExtensions.link,
     schemaExtensions.image,
+    ...createScribeAttachmentExtensions(getAttachments ?? (() => props.attachments)),
     schemaExtensions.emoji.configure({ suggestion: suggestion() }),
     schemaExtensions.mathematics,
     schemaExtensions.typography,

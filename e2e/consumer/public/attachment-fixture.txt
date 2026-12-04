@@ -1,0 +1,1 @@
+Attachment download fixture. No external storage service is used by this test.

@@ -25,6 +25,7 @@ A versatile, block-based rich text editor for diverse applications, built with T
   - [Table Authoring](#table-authoring)
   - [Checkboxes while reading](#checkboxes-while-reading)
   - [Links](#links)
+  - [Attachments](#attachments)
   - [Experimental Table of Contents](#experimental-table-of-contents)
   - [Math Expressions](#math-expressions)
   - [Props](#props)
@@ -511,6 +512,113 @@ const html = convertLegacyMathDelimiters(htmlContent);
 ```
 
 If you already receive HTML from the server, call `convertLegacyMathDelimiters` directly on that HTML before rendering.
+
+## Attachments
+
+The attachment API described here is unreleased source. The published `0.1.38` package does
+not contain it. Publish and verify the next Scribe release before adopting it in an application;
+keep the writing client and headless server on the same exact Scribe/Tiptap versions.
+
+Attachments are built into `<Scribe>`: pass two callbacks to enable file selection, screenshot
+paste, drop, previews, progress, retry and cancellation. No separate extension registration or
+storage-provider SDK is needed in the editor. Your application supplies the upload and file-URL
+service, and owns storage, authorization, quotas, file validation and durable cleanup.
+
+```tsx
+import { Scribe, type ScribeAttachmentOptions } from "@clevertask/scribe";
+
+const attachments: ScribeAttachmentOptions = {
+  upload: (file, context) => attachmentService.upload(file, context),
+  resolve: (attachment, context) => attachmentService.resolve(attachment.attachmentId, context),
+};
+
+<Scribe attachments={attachments} />;
+```
+
+Here, `attachmentService` is your application's service. Its callbacks return the attachment
+metadata and authorized URLs described below; Scribe does not require a particular provider or Yjs.
+To display saved attachments in a read-only document, only `resolve` is needed:
+
+```tsx
+<Scribe content={savedHtml} editable={false} attachments={{ resolve: attachments.resolve }} />
+```
+
+`createScribeEditor({ attachments })` also installs the attachment extension automatically.
+The additional setup for manually constructed external editors is described at the end of this section.
+
+Editors with an upload callback expose **Attach files** in the slash menu. Type `/attach`,
+`/upload` or `/file` to open the same picker as the attachment button. Choosing the command
+removes its slash text; dismissing the native picker does not start an upload. The command
+is hidden in read mode and when uploads are unavailable.
+
+PNG, JPEG and WebP uploads show an immediate local thumbnail at their insertion point while
+uploading. This temporary preview stays outside document content and is released when the
+upload completes or is cancelled. Failed uploads keep their preview for retry; completed
+images use the host's authorized URL from `resolve`.
+
+`upload` returns `{ attachmentId, name, mimeType, size, kind }`, where `kind` is `image` or `file`
+and `size` is bytes. `uploadId` is a UUID reused for retries of the same file. Progress ranges
+from zero to one. `resolve` returns `{ url, expiresAt? }`; expiry is an absolute timestamp in
+milliseconds. URLs must use HTTP or HTTPS. Image previews are limited to PNG, JPEG and WebP
+metadata; files render as filename/size/download cards. The server must verify the actual file
+content and provide the appropriate download disposition. Native picker `accept` is only a hint.
+
+Changing `resolve` or removing `attachments` refreshes existing attachment views and aborts
+previous preview/download requests without recreating the editor. Keep the resolver function
+stable while its behavior is unchanged to avoid unnecessary preview requests; use `useCallback`
+when defining it inside a React component.
+
+Optional hooks let the application narrow the file picker (`accept`), guard navigation
+(`onPendingChange`), request server cleanup (`cancelUpload`) or report errors (`onError`).
+The upload controls already provide progress, retry and cancellation UI. For example, an
+application with server cleanup and a navigation guard can add those hooks:
+
+```tsx
+const attachmentsWithHooks: ScribeAttachmentOptions = {
+  accept: "image/png,image/jpeg,image/webp,application/pdf,text/plain",
+  upload: (file, { signal, uploadId, onProgress }) =>
+    attachmentService.upload(file, { signal, operationKey: uploadId, onProgress }),
+  resolve: (attachment, { signal, download }) =>
+    attachmentService.resolve(attachment.attachmentId, { signal, download }),
+  cancelUpload: (uploadId) => attachmentService.cancel(uploadId),
+  onPendingChange: (count) => setHasPendingUploads(count > 0),
+};
+
+<Scribe attachments={attachmentsWithHooks} />;
+```
+
+Only the five durable metadata fields enter JSON/Yjs or HTML. File bytes, temporary placeholders,
+progress and resolved URLs stay local. An upload inserts at its original position, mapped through
+intervening document edits, without moving the current selection. Deleting that location, cancelling
+the upload or disposing its editor aborts the attempt and ignores late completion. Failed attempts
+remain available for retry/cancel and count toward `onPendingChange`. Use that callback alongside
+your document's save state to guard navigation. Do not treat a successful upload or this callback
+as proof that the authoritative document was saved; the host must bind references after persistence.
+
+`cancelUpload` is best-effort cleanup, including failed attempts. The host must also expire orphaned
+uploads and reconcile uncertain network outcomes. There is no offline file queue. Pass attachment
+options with `upload` omitted when temporarily unavailable: readers still resolve existing files,
+and file paste/drop reports an error instead of falling back to base64 image content. Omitting
+`attachments` entirely retains the legacy URL-image behavior for consumers that have not adopted it.
+
+The `attachment` node is always present in `createScribeSchemaExtensions()`. Its headless HTML
+contains `div[data-type="attachment"]` with `data-attachment-id`, `data-name`, `data-mime-type`,
+`data-size` and `data-kind`. HTML/Markdown round trips preserve this markup without signed URLs.
+An exported document remains a reference to a host-authorized file, not a self-contained download.
+The capability manifest marks attachment attributes as read-only; consumers must still enforce
+ownership and reference authorization. Older writers must be blocked from editing documents
+containing nodes they cannot preserve.
+
+If you construct your own Tiptap editor, such as an editor with a custom collaboration setup,
+replace its schema-only `attachment` extension with
+`createScribeAttachmentExtensions(() => currentAttachmentOptions)`. Keep the getter pointed at
+the current options and pass those same options to `<Scribe externalEditor={editor} attachments={currentAttachmentOptions} />`.
+The getter keeps callbacks current without recreating the editor; the component supplies its
+upload controls. Scribe does not replace an external editor's extensions.
+
+The `uploadAttachments`, `retryAttachmentUpload` and `cancelAttachmentUpload` commands and
+`getScribePendingAttachments` / `subscribeScribeAttachmentUploads` helpers are available when
+building custom controls. They are not needed for the standard `<Scribe attachments={...}>` setup.
 
 ## Roadmap
 
