@@ -647,11 +647,7 @@ describe("Scribe table controls", () => {
       <table data-table-layout="scroll"><tbody><tr><td><p>Scroll table</p></td></tr></tbody></table>
     `);
     selectText(editor, "Fit table");
-    const toolbar = await screen.findByRole("toolbar", { name: "Table controls" });
-    fireEvent.pointerDown(within(toolbar).getByRole("button", { name: "Table layout" }), {
-      button: 0,
-      ctrlKey: false,
-    });
+    await openTableLayout();
     expect(await screen.findByRole("menuitemradio", { name: "Fit to width" })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -660,15 +656,10 @@ describe("Scribe table controls", () => {
       "aria-checked",
       "true",
     );
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await closeTableLayout(editor);
 
     selectText(editor, "Scroll table");
-    const nextToolbar = await screen.findByRole("toolbar", { name: "Table controls" });
-    fireEvent.pointerDown(within(nextToolbar).getByRole("button", { name: "Table layout" }), {
-      button: 0,
-      ctrlKey: false,
-    });
+    await openTableLayout();
     expect(
       await screen.findByRole("menuitemradio", { name: "Scroll horizontally" }),
     ).toHaveAttribute("aria-checked", "true");
@@ -680,8 +671,7 @@ describe("Scribe table controls", () => {
       "aria-checked",
       "false",
     );
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    await waitFor(() => expect(editor.view.hasFocus()).toBe(true));
+    await closeTableLayout(editor);
     selectText(editor, "Between tables");
     await waitFor(() =>
       expect(screen.queryByRole("toolbar", { name: "Table controls" })).not.toBeInTheDocument(),
