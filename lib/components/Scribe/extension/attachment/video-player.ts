@@ -123,14 +123,17 @@ export const createVideoPlayer = (
     speed.hidden = false;
     seek();
   });
-  const renewIfExpired = () => {
-    if (!current() || !expired() || !video.hasAttribute("src")) return;
+  // A failed request can pause the player or reset its clock. Remember the reader's
+  // last action before that happens, even when the host didn't provide an expiry time.
+  const rememberPlayback = (event: Event) => {
+    if (!current() || !video.hasAttribute("src") || video.readyState < 1 || video.error) return;
     position = video.currentTime;
     resume = !video.paused;
-    void load();
+    if (event.type !== "pause" && expired()) void load();
   };
-  video.addEventListener("play", renewIfExpired);
-  video.addEventListener("seeking", renewIfExpired);
+  video.addEventListener("play", rememberPlayback);
+  video.addEventListener("pause", rememberPlayback);
+  video.addEventListener("seeking", rememberPlayback);
   video.addEventListener("error", () => {
     if (!current() || !video.hasAttribute("src")) return;
     if (retried) return fail();

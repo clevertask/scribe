@@ -68,6 +68,30 @@ test("plays, labels and downloads a video through the packaged attachment API", 
   await expect(html).toContainText("sample-video.mp4");
 });
 
+test("keeps a paused seek after a media error when the host omits expiry", async ({ page }) => {
+  await page.goto("/?attachments=true");
+  await page.getByRole("button", { name: "Insert sample video" }).click();
+  await page.getByRole("button", { name: "0:55 Review complete" }).click();
+  const video = page.locator("video");
+  await expect(video).toHaveJSProperty("paused", false);
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.pause();
+    v.currentTime = 0;
+  });
+  await expect(video).toHaveJSProperty("seeking", false);
+  // Chromium can reuse buffered bytes when the host returns the same media URL.
+  await video.evaluate(
+    (v: HTMLVideoElement) =>
+      new Promise<void>((resolve) => {
+        v.addEventListener("loadedmetadata", () => resolve(), { once: true });
+        v.dispatchEvent(new Event("error"));
+      }),
+  );
+  await expect(video).toHaveJSProperty("duration", 60);
+  await expect(video).toHaveJSProperty("paused", true);
+  await expect(video).toHaveJSProperty("currentTime", 0);
+});
+
 test("seeks directly into the sample at phone width", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 });
   await page.goto("/?attachments=true");

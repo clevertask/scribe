@@ -293,6 +293,33 @@ describe("video attachments", () => {
     expect(resolve).toHaveBeenCalledTimes(2);
   });
 
+  it.each([true, false])(
+    "preserves paused=%s when seeking fails without an expiry time",
+    async (paused) => {
+      const resolve = vi
+        .fn()
+        .mockResolvedValueOnce({ url: "/initial" })
+        .mockResolvedValue({ url: "/renewed" });
+      const { ui, video } = mount(() => ({ resolve }), labeled);
+      fireEvent.click(ui.getByRole("button", { name: /0:55.125 AI/ }));
+      await flush();
+      loaded(video);
+      expect(video.play).toHaveBeenCalledTimes(1);
+      fireEvent.pause(video);
+      Object.defineProperty(video, "paused", { configurable: true, value: paused });
+      if (!paused) fireEvent.play(video);
+      video.currentTime = 0;
+      fireEvent.seeking(video);
+      fireEvent.error(video);
+      await flush();
+      loaded(video);
+      expect(video.play).toHaveBeenCalledTimes(paused ? 1 : 2);
+      expect(video.currentTime).toBe(0);
+      expect(video.src).toContain("/renewed");
+      expect(resolve).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("refreshes expired playback on demand and bounds automatic retries", async () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(100);
     const resolve = vi
@@ -310,6 +337,7 @@ describe("video attachments", () => {
     loaded(video);
     expect(video.src).toContain("/fresh");
     expect(video.currentTime).toBe(48);
+    expect(video.play).toHaveBeenCalledTimes(1);
     fireEvent.error(video);
     await flush();
     fireEvent.error(video);
