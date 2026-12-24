@@ -66,6 +66,21 @@ describe("local attachment demo storage", () => {
     expect((await fetch(endpoint(firstId))).status).toBe(404);
   });
 
+  it("serves seekable MP4 ranges without truncating downloads", async () => {
+    expect((await put(firstId, "record", "video/mp4")).status).toBe(204);
+    const getRange = (range: string) => fetch(endpoint(firstId), { headers: { Range: range } });
+    const chunk = await getRange("bytes=2-4");
+    expect(chunk.status).toBe(206);
+    expect(chunk.headers.get("Content-Range")).toBe("bytes 2-4/6");
+    expect(chunk.headers.get("Content-Disposition")).toMatch(/^inline;/);
+    expect(await chunk.text()).toBe("cor");
+    expect(await (await getRange("bytes=4-")).text()).toBe("rd");
+    expect((await getRange("bytes=6-")).status).toBe(416);
+    const download = await fetch(endpoint(firstId) + "?download=true");
+    expect(download.headers.get("Content-Disposition")).toMatch(/^attachment;/);
+    expect(await download.text()).toBe("record");
+  });
+
   it("enforces the file limit on chunked bytes and releases rejected reservations", async () => {
     const status = await new Promise<number | undefined>((resolve, reject) => {
       const upload = request(

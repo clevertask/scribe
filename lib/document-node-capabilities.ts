@@ -265,6 +265,7 @@ const builtInCapabilities = [
       mimeType: { kind: "string" },
       size: { kind: "number" },
       kind: { kind: "enum", values: ["image", "file"] },
+      timestamps: { kind: "unknown", nullable: true },
     },
     content: { expression: null, kind: "none" },
     label: "Attachment",

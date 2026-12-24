@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { generateJSON } from "@tiptap/html";
+import { generateHTML, generateJSON } from "@tiptap/html";
 import { getSchema } from "@tiptap/core";
 import { TableMap } from "@tiptap/pm/tables";
 
@@ -128,6 +128,25 @@ assert.deepEqual(capabilities.taskItem.potentialOperations, [
 ]);
 assert.deepEqual(capabilities.tableCell.potentialOperations, []);
 assert.deepEqual(capabilities.externalLinkPreview.potentialOperations, []);
+assert.deepEqual(capabilities.attachment.potentialOperations, []);
+
+const recording = {
+  type: "attachment",
+  attrs: {
+    attachmentId: "sample_recording",
+    name: "Review.mp4",
+    size: 1024,
+    kind: "file",
+    mimeType: "video/mp4",
+    timestamps: [{ timeMs: 6491, label: 'Check <delay> & "result"' }],
+  },
+};
+const recordingHtml = generateHTML({ type: "doc", content: [recording] }, extensions);
+assert.doesNotMatch(recordingHtml, /<video|<delay>|src=|href=/);
+assert.deepEqual(
+  generateJSON(recordingHtml, extensions).content[0].attrs.timestamps,
+  recording.attrs.timestamps,
+);
 
 const tableDocument = schema.nodeFromJSON({
   type: "doc",

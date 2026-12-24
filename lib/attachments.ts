@@ -1,3 +1,8 @@
+export interface ScribeVideoTimestamp {
+  timeMs: number;
+  label: string;
+}
+
 /** The only attachment data stored in the document. Storage and authorization belong to the host. */
 export interface ScribeAttachment {
   attachmentId: string;
@@ -5,6 +10,8 @@ export interface ScribeAttachment {
   mimeType: string;
   size: number;
   kind: "image" | "file";
+  /** Optional, ordered navigation points for this placement of a video/mp4 file. */
+  timestamps?: readonly ScribeVideoTimestamp[];
 }
 
 export interface ScribeAttachmentOptions {
@@ -33,6 +40,36 @@ export interface ScribeAttachmentOptions {
   accept?: string;
 }
 
+export const MAX_VIDEO_TIMESTAMPS = 100;
+export const MAX_TIMESTAMP_LABEL = 120;
+
+export const isVideoAttachment = (attrs: Pick<ScribeAttachment, "kind" | "mimeType">) =>
+  attrs.kind === "file" && attrs.mimeType === "video/mp4";
+
+const hasControlCharacters = (text: string) =>
+  Array.from(text).some(
+    (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+  );
+
+export const validTimestamps = (value: unknown): value is readonly ScribeVideoTimestamp[] => {
+  if (!Array.isArray(value) || value.length > MAX_VIDEO_TIMESTAMPS) return false;
+  let previous = -1;
+  for (const point of value) {
+    if (
+      !point ||
+      !Number.isSafeInteger(point.timeMs) ||
+      point.timeMs <= previous ||
+      typeof point.label !== "string" ||
+      !point.label.trim() ||
+      point.label.length > MAX_TIMESTAMP_LABEL ||
+      hasControlCharacters(point.label)
+    )
+      return false;
+    previous = point.timeMs;
+  }
+  return true;
+};
+
 export const isScribeAttachment = (value: unknown): value is ScribeAttachment => {
   if (!value || typeof value !== "object") return false;
   const attrs = value as Record<string, unknown>;
@@ -42,15 +79,17 @@ export const isScribeAttachment = (value: unknown): value is ScribeAttachment =>
     typeof attrs.name === "string" &&
     attrs.name.length > 0 &&
     attrs.name.length <= 255 &&
-    !Array.from(attrs.name).some(
-      (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
-    ) &&
+    !hasControlCharacters(attrs.name) &&
     typeof attrs.mimeType === "string" &&
     /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(attrs.mimeType) &&
     attrs.mimeType.length <= 127 &&
     typeof attrs.size === "number" &&
     Number.isSafeInteger(attrs.size) &&
     attrs.size >= 0 &&
+    (attrs.timestamps === undefined ||
+      (attrs.kind === "file" &&
+        attrs.mimeType === "video/mp4" &&
+        validTimestamps(attrs.timestamps))) &&
     (attrs.kind === "file" ||
       (attrs.kind === "image" &&
         ["image/png", "image/jpeg", "image/webp"].includes(attrs.mimeType)))
@@ -64,4 +103,7 @@ export const pickScribeAttachment = (value: ScribeAttachment): ScribeAttachment 
   mimeType: value.mimeType,
   size: value.size,
   kind: value.kind,
+  ...(value.timestamps?.length && {
+    timestamps: value.timestamps.map(({ timeMs, label }) => ({ timeMs, label })),
+  }),
 });

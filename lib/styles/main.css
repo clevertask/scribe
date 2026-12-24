@@ -621,3 +621,77 @@
   color: var(--gray-10, #777);
   font-size: 0.85em;
 }
+.scribe-video {
+  margin-bottom: 0.5rem;
+}
+.scribe-video [hidden] {
+  display: none;
+}
+.scribe-video video:not([hidden]) {
+  display: block;
+  width: 100%;
+  max-height: 32rem;
+  border-radius: 0.35rem;
+  background: #161619;
+  margin-bottom: 0.5rem;
+}
+.scribe-video-controls,
+.scribe-video-timestamps > div,
+.scribe-video-editor {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.scribe-video-controls,
+.scribe-video-editor {
+  flex-wrap: wrap;
+}
+.scribe-video select,
+.scribe-video input {
+  font: inherit;
+  color: inherit;
+  background: var(--color-surface, Canvas);
+  border: 1px solid var(--gray-a6, #8885);
+  border-radius: 0.35rem;
+  padding: 0.4rem;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.scribe-video-editor,
+.scribe-video-timestamps {
+  margin-top: 0.5rem;
+}
+.scribe-video-editor input:first-child {
+  width: 7rem;
+  font-variant-numeric: tabular-nums;
+}
+.scribe-video-editor input:nth-child(2) {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.scribe-video-editor [role="alert"] {
+  color: var(--red-11, #be243f);
+}
+.scribe-video-timestamps button {
+  background: transparent;
+  border-color: transparent;
+}
+.scribe-video-timestamps button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.scribe-video-timestamps button span {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-11, currentColor);
+  font-weight: 600;
+  margin-inline-end: 0.3rem;
+}
+.scribe-video-timestamps [aria-current="time"],
+.scribe-video button:enabled:hover {
+  background: var(--accent-a3, #8882);
+}
+.scribe-video-timestamps [aria-current="time"] {
+  box-shadow: inset 3px 0 var(--accent-9, currentColor);
+}

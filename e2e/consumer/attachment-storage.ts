@@ -6,6 +6,7 @@ const allowedTypes = new Set([
   "image/png",
   "image/jpeg",
   "image/webp",
+  "video/mp4",
   "application/pdf",
   "text/plain",
 ]);
@@ -42,18 +43,37 @@ export const createAttachmentDemoStorage = (limits: Limits = defaultLimits) => {
         return;
       }
       const download = url.searchParams.get("download") === "true";
-      const inline = file.mimeType.startsWith("image/") && !download;
+      const inline =
+        (file.mimeType.startsWith("image/") || file.mimeType === "video/mp4") && !download;
       const encodedName = encodeURIComponent(file.name).replace(
         /['()*]/g,
         (character) => "%" + character.charCodeAt(0).toString(16).toUpperCase(),
       );
       response.setHeader("Content-Type", file.mimeType);
-      response.setHeader("Content-Length", file.bytes.length);
+      let body = file.bytes;
+      if (inline && file.mimeType === "video/mp4") {
+        // Chromium seeks by requesting a single byte range from the media URL.
+        response.setHeader("Accept-Ranges", "bytes");
+        const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+        if (range) {
+          const start = Number(range[1]);
+          const end = Math.min(Number(range[2] || body.length - 1), body.length - 1);
+          if (start > end) {
+            response.setHeader("Content-Range", "bytes */" + body.length);
+            finish(416);
+            return;
+          }
+          response.statusCode = 206;
+          response.setHeader("Content-Range", `bytes ${start}-${end}/${body.length}`);
+          body = body.subarray(start, end + 1);
+        }
+      }
+      response.setHeader("Content-Length", body.length);
       response.setHeader(
         "Content-Disposition",
         (inline ? "inline" : "attachment") + "; filename*=UTF-8''" + encodedName,
       );
-      response.end(file.bytes);
+      response.end(body);
       return;
     }
     if (request.method !== "PUT" && request.method !== "DELETE") {
@@ -100,7 +120,7 @@ export const createAttachmentDemoStorage = (limits: Limits = defaultLimits) => {
     }
     const mimeType = request.headers["content-type"]?.split(";")[0].toLowerCase() ?? "";
     if (!allowedTypes.has(mimeType)) {
-      finish(415, "Choose a PNG, JPEG, WebP, PDF or text file.");
+      finish(415, "Choose a PNG, JPEG, WebP, MP4, PDF or text file.");
       return;
     }
     let name: string;

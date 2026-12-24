@@ -515,9 +515,9 @@ If you already receive HTML from the server, call `convertLegacyMathDelimiters` 
 
 ## Attachments
 
-The attachment API described here is unreleased source. The published `0.1.38` package does
-not contain it. Publish and verify the next Scribe release before adopting it in an application;
-keep the writing client and headless server on the same exact Scribe/Tiptap versions.
+Keep the writing client and headless server on the same exact Scribe/Tiptap versions.
+Upgrade every reader and writer before enabling video timestamps. Older versions can
+discard labels when they save a document.
 
 Attachments are built into `<Scribe>`: pass two callbacks to enable file selection, screenshot
 paste, drop, previews, progress, retry and cancellation. No separate extension registration or
@@ -547,7 +547,7 @@ To display saved attachments in a read-only document, only `resolve` is needed:
 The additional setup for manually constructed external editors is described at the end of this section.
 
 Editors with an upload callback expose **Attach files** in the slash menu. Type `/attach`,
-`/upload` or `/file` to open the same picker as the attachment button. Choosing the command
+`/upload`, `/video` or `/file` to open the same picker as the attachment button. Choosing the command
 removes its slash text; dismissing the native picker does not start an upload. The command
 is hidden in read mode and when uploads are unavailable.
 
@@ -560,7 +560,7 @@ images use the host's authorized URL from `resolve`.
 and `size` is bytes. `uploadId` is a UUID reused for retries of the same file. Progress ranges
 from zero to one. `resolve` returns `{ url, expiresAt? }`; expiry is an absolute timestamp in
 milliseconds. URLs must use HTTP or HTTPS. Image previews are limited to PNG, JPEG and WebP
-metadata; files render as filename/size/download cards. The server must verify the actual file
+metadata. MP4s offer inline playback. All files include a download button. The server must verify the actual file
 content and provide the appropriate download disposition. Native picker `accept` is only a hint.
 
 Changing `resolve` or removing `attachments` refreshes existing attachment views and aborts
@@ -575,7 +575,7 @@ application with server cleanup and a navigation guard can add those hooks:
 
 ```tsx
 const attachmentsWithHooks: ScribeAttachmentOptions = {
-  accept: "image/png,image/jpeg,image/webp,application/pdf,text/plain",
+  accept: "image/png,image/jpeg,image/webp,video/mp4,application/pdf,text/plain",
   upload: (file, { signal, uploadId, onProgress }) =>
     attachmentService.upload(file, { signal, operationKey: uploadId, onProgress }),
   resolve: (attachment, { signal, download }) =>
@@ -587,8 +587,8 @@ const attachmentsWithHooks: ScribeAttachmentOptions = {
 <Scribe attachments={attachmentsWithHooks} />;
 ```
 
-Only the five durable metadata fields enter JSON/Yjs or HTML. File bytes, temporary placeholders,
-progress and resolved URLs stay local. An upload inserts at its original position, mapped through
+Only the five metadata fields and optional video timestamps enter document content. File bytes,
+temporary placeholders, progress and resolved URLs stay local. An upload inserts at its original position, mapped through
 intervening document edits, without moving the current selection. Deleting that location, cancelling
 the upload or disposing its editor aborts the attempt and ignores late completion. Failed attempts
 remain available for retry/cancel and count toward `onPendingChange`. Use that callback alongside
@@ -601,9 +601,52 @@ options with `upload` omitted when temporarily unavailable: readers still resolv
 and file paste/drop reports an error instead of falling back to base64 image content. Omitting
 `attachments` entirely retains the legacy URL-image behavior for consumers that have not adopted it.
 
+### MP4 playback and optional timestamps
+
+Use the same `upload` and `resolve` callbacks. Return a file with `mimeType: "video/mp4"` for
+inline playback. Omit `timestamps` for a plain recording, or supply labeled moments with the file.
+
+```ts
+import type { ScribeAttachment } from "@clevertask/scribe";
+
+const recording: ScribeAttachment = {
+  attachmentId: "review_01",
+  name: "Review.mp4",
+  mimeType: "video/mp4",
+  kind: "file",
+  size: 814300,
+  timestamps: [
+    { timeMs: 5000, label: "Start review" },
+    { timeMs: 55000, label: "Review complete" },
+  ],
+};
+```
+
+Press **Play video** or a timestamp to load the media. Readers can pause, seek, change
+speed and download. In edit mode, **Add timestamp** pauses at the playhead. Adjust
+the time in `m:ss` or `m:ss.sss`, type a label and press Enter to save or Escape to cancel.
+Use **Edit** to change or remove a label. Each placement has its own timestamps, so you
+can use the same file in two places and annotate each one independently.
+In Yjs, a placement stores its list as a single node attribute. Simultaneous changes
+to the same list follow Yjs attribute conflict resolution. A remote list change
+closes any unsaved label editor for that placement.
+
+Use up to 100 timestamps in strictly increasing order. Each `timeMs` is a nonnegative
+integer offset in milliseconds. Each `label` is a nonblank, single-line string of up
+to 120 UTF-16 code units. Check offsets against the actual duration on the server.
+
+For playback, `resolve` receives `download: false`. Serve a browser-playable MP4 inline
+with byte-range support for seeking. Scribe can refresh an expired URL when the reader
+resumes or seeks. The download button requests a separate URL with `download: true`.
+The host handles compression, codec validation and storage. To try a one-minute recording
+locally, open `/?attachments=true` in the packaged consumer and choose **Insert sample video**.
+
+### Headless rendering and external editors
+
 The `attachment` node is always present in `createScribeSchemaExtensions()`. Its headless HTML
 contains `div[data-type="attachment"]` with `data-attachment-id`, `data-name`, `data-mime-type`,
-`data-size` and `data-kind`. HTML/Markdown round trips preserve this markup without signed URLs.
+`data-size` and `data-kind`. Labeled videos also have a JSON-encoded `data-timestamps` attribute.
+HTML/Markdown round trips preserve this markup without signed URLs.
 An exported document remains a reference to a host-authorized file, not a self-contained download.
 The capability manifest marks attachment attributes as read-only; consumers must still enforce
 ownership and reference authorization. Older writers must be blocked from editing documents

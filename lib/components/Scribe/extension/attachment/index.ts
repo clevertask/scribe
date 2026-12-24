@@ -312,8 +312,8 @@ export const createScribeAttachmentExtensions = (
   return [
     ScribeAttachmentSchema.extend({
       addNodeView() {
-        return ({ node }) => {
-          const view = createAttachmentNodeView(node, getOptions);
+        return (props) => {
+          const view = createAttachmentNodeView(props, getOptions);
           const controller = controllers.get(this.editor);
           controller?.synchronizeViews.add(view.synchronize);
           return {
@@ -466,8 +466,13 @@ export const createScribeAttachmentExtensions = (
               // to EditorContent. Its previous view has already cancelled local work.
               controller.disposed = false;
               controllers.set(controller.editor, controller);
+              let editable = controller.editor.isEditable;
               return {
                 update() {
+                  if (editable !== controller.editor.isEditable) {
+                    editable = controller.editor.isEditable;
+                    controller.synchronizeViews.forEach((synchronize) => synchronize());
+                  }
                   if (!controller.editor.isEditable && controller.uploads.size) {
                     queueMicrotask(() =>
                       [...controller.uploads.keys()].forEach((id) => controller.cancel(id)),

@@ -223,12 +223,12 @@ export const getSuggestionItems = (props: { query: string; editor: Editor }) => 
     },
     {
       title: ATTACHMENT_SLASH_COMMAND_TITLE,
-      description: "Upload an image or document",
+      description: "Upload a file from your device",
       type: SuggestionItemType.ADVANCED_BLOCKS,
       command: ({ editor, range }) => {
         openScribeAttachmentPicker(editor, range);
       },
-      searchTerms: ["attach", "attachment", "upload", "file", "image", "document"],
+      searchTerms: ["attach", "attachment", "upload", "file", "image", "document", "video"],
       icon: (
         <svg
           className="slash-menu-icon-with-strokes"
