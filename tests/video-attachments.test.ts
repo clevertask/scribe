@@ -113,6 +113,68 @@ describe("video attachments", () => {
   });
   afterEach(() => editors.splice(0).forEach((editor) => editor.destroy()));
 
+  it("accepts a typed timestamp before playback without fetching the recording", () => {
+    const resolve = vi.fn();
+    const { editor, ui, video } = mount(() => ({ resolve }), labeled);
+    fireEvent.click(ui.getByRole("button", { name: "Add timestamp" }));
+    const at = ui.getByLabelText(/minutes:seconds/);
+    const label = ui.getByLabelText("Timestamp label");
+    const save = ui.getByRole("button", { name: "Save" });
+    expect(at).toHaveValue("");
+    fireEvent.input(label, { target: { value: "Still waiting" } });
+    for (const value of ["", "0:60", "-1:40", "0:05.1234"]) {
+      fireEvent.input(at, { target: { value } });
+      fireEvent.click(save);
+      expect(ui.getByRole("alert")).toHaveTextContent("Enter a time");
+    }
+    fireEvent.input(at, { target: { value: "0:00" } });
+    fireEvent.click(save);
+    expect(ui.getByRole("alert")).toHaveTextContent("already");
+    fireEvent.input(at, { target: { value: "0:18.25" } });
+    fireEvent.click(save);
+    expect(editor.getJSON().content?.[0].attrs?.timestamps).toEqual([
+      labeled.timestamps[0],
+      { timeMs: 18250, label: "Still waiting" },
+      labeled.timestamps[1],
+    ]);
+    expect(video.hasAttribute("src")).toBe(false);
+    expect(video.play).not.toHaveBeenCalled();
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it("keeps pre-play controls out of read mode and respects the timestamp limit", () => {
+    const resolve = vi.fn();
+    const { editor, ui } = mount(() => ({ resolve }), clip);
+    const add = () => ui.queryByRole("button", { name: "Add timestamp" });
+    expect(add()).toBeEnabled();
+    editor.setEditable(false);
+    expect(add()).toBeNull();
+    editor.setEditable(true);
+    expect(add()).toBeEnabled();
+    const timestamps = Array.from({ length: 100 }, (_, timeMs) => ({ timeMs, label: "Note" }));
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(0, "timestamps", timestamps));
+    expect(add()).toBeNull();
+    fireEvent.click(ui.getByRole("button", { name: "Edit timestamp at 0:00" }));
+    fireEvent.click(ui.getByRole("button", { name: "Remove timestamp" }));
+    expect(add()).toBeEnabled();
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it("does not start playback during manual entry if a play request was already pending", async () => {
+    const resolve = vi.fn().mockResolvedValue({ url: "/video" });
+    const { ui, video } = mount(() => ({ resolve }), clip);
+    fireEvent.click(ui.getByRole("button", { name: /Play Review/ }));
+    fireEvent.click(ui.getByRole("button", { name: "Add timestamp" }));
+    const at = ui.getByLabelText(/minutes:seconds/);
+    fireEvent.input(at, { target: { value: "1:02" } });
+    await flush();
+    loaded(video);
+    expect(video.play).not.toHaveBeenCalled();
+    expect(at).toHaveValue("1:02");
+    fireEvent.click(ui.getByRole("button", { name: "Save" }));
+    expect(ui.getByRole("alert")).toHaveTextContent("before the end");
+  });
+
   it("waits for a gesture and uses the most recent jump while resolving once", async () => {
     const resolve = vi.fn().mockResolvedValue({ url: "/signed/clip" });
     const { editor, ui, video } = mount(() => ({ resolve }), labeled);

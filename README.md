@@ -622,9 +622,11 @@ const recording: ScribeAttachment = {
 };
 ```
 
-Press **Play video** or a timestamp to load the media. Readers can pause, seek, change
-speed and download. In edit mode, **Add timestamp** pauses at the playhead. Adjust
-the time in `m:ss` or `m:ss.sss`, type a label and press Enter to save or Escape to cancel.
+In edit mode, choose **Add timestamp** before playback to type a time like `0:15` or
+`0:15.250` without loading the recording. Add a label and press Enter to save or
+Escape to cancel. Press **Play video** or a timestamp to load the media. Readers can
+pause, seek, change speed and download. Once the player has loaded, **Add timestamp**
+pauses the video and fills in the current time. You can still edit the time by hand.
 Use **Edit** to change or remove a label. Each placement has its own timestamps, so you
 can use the same file in two places and annotate each one independently.
 In Yjs, a placement stores its list as a single node attribute. Simultaneous changes
@@ -633,7 +635,8 @@ closes any unsaved label editor for that placement.
 
 Use up to 100 timestamps in strictly increasing order. Each `timeMs` is a nonnegative
 integer offset in milliseconds. Each `label` is a nonblank, single-line string of up
-to 120 UTF-16 code units. Check offsets against the actual duration on the server.
+to 120 UTF-16 code units. Scribe checks the end time once the duration is known.
+Check offsets against the actual duration on the server as well.
 
 For playback, `resolve` receives `download: false`. Serve a browser-playable MP4 inline
 with byte-range support for seeking. Scribe can refresh an expired URL when the reader

@@ -661,16 +661,35 @@
 .scribe-video-timestamps {
   margin-top: 0.5rem;
 }
-.scribe-video-editor input:first-child {
-  width: 7rem;
-  font-variant-numeric: tabular-nums;
+.scribe-video-editor {
+  align-items: flex-end;
+  gap: 0.5rem;
 }
-.scribe-video-editor input:nth-child(2) {
-  flex: 1 1 12rem;
+.scribe-video-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 2 1 11rem;
   min-width: 0;
 }
+.scribe-video-editor label:first-child {
+  flex: 1 1 10rem;
+  font-variant-numeric: tabular-nums;
+}
+.scribe-video-editor label span {
+  font-size: 0.85em;
+  font-weight: 500;
+}
+.scribe-video-editor input:focus {
+  outline: 2px solid var(--accent-8, #4775ce);
+  outline-offset: 1px;
+}
 .scribe-video-editor [role="alert"] {
+  flex-basis: 100%;
   color: var(--red-11, #be243f);
+}
+.scribe-video-editor [role="alert"]:empty {
+  display: none;
 }
 .scribe-video-timestamps button {
   background: transparent;

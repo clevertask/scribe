@@ -4,6 +4,45 @@ import { readFile } from "node:fs/promises";
 // A synthetic 60-second MP4. VP9 avoids relying on proprietary codecs in Chromium CI.
 const sample = "e2e/consumer/public/sample-video.mp4";
 
+test("types a timestamp before playback without requesting the recording", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "GET" && request.url().includes("/__attachment-fixture/"))
+      reads.push(request.url());
+  });
+  await page.goto("/?attachments=true");
+  await page.getByRole("button", { name: "Insert sample video" }).click();
+  const add = page.getByRole("button", { name: "Add timestamp" });
+  const time = page.getByLabel("Time (minutes:seconds)");
+  const label = page.getByLabel("Timestamp label");
+  const marker = page.getByRole("button", { name: "0:18.250 Still waiting" });
+  await add.click();
+  await expect(page.getByText("Time (minutes:seconds)", { exact: true })).toBeVisible();
+  await expect(page.getByText("Timestamp label", { exact: true })).toBeVisible();
+  await expect(time).toBeFocused();
+  await expect(time).toHaveValue("");
+  await time.press("Escape");
+  await expect(add).toBeFocused();
+  await add.click();
+  await page.keyboard.type("0:18.25");
+  await page.keyboard.press("Tab");
+  await expect(label).toBeFocused();
+  await page.keyboard.type("Still waiting");
+  await page.keyboard.press("Enter");
+  await expect(marker).toBeVisible();
+  await expect(page.locator("video")).not.toHaveAttribute("src", /.+/);
+  await page.reload();
+  await page.getByRole("button", { name: "Read document" }).click();
+  await expect(add).toHaveCount(0);
+  await expect(marker).toBeVisible();
+  expect(reads).toEqual([]);
+  await marker.click();
+  await expect
+    .poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeGreaterThanOrEqual(18.25);
+});
+
 test("plays, labels and downloads a video through the packaged attachment API", async ({
   page,
 }) => {
@@ -36,6 +75,7 @@ test("plays, labels and downloads a video through the packaged attachment API", 
   await page.getByRole("button", { name: "Add timestamp" }).click();
   await expect(page.getByLabel(/minutes:seconds/)).toHaveValue("0:05");
   const label = page.getByLabel("Timestamp label");
+  await expect(label).toBeFocused();
   await label.fill("Start review");
   await label.press("Enter");
   await expect(page.getByRole("button", { name: "0:05 Start review" })).toBeVisible();

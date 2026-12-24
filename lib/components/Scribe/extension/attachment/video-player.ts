@@ -147,6 +147,11 @@ export const createVideoPlayer = (
     video,
     controls,
     playAt,
+    pause() {
+      // A pending URL or metadata request should also stay paused while the author types.
+      resume = false;
+      if (!video.paused) video.pause();
+    },
     available: Boolean(resolve),
     destroy() {
       disposed = true;

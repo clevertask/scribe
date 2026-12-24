@@ -29,6 +29,14 @@ const button = (text: string, action: () => void) => {
   return element;
 };
 
+const labeledInput = (title: string, input: HTMLInputElement) => {
+  const field = document.createElement("label");
+  const caption = document.createElement("span");
+  caption.textContent = title;
+  field.append(caption, input);
+  return field;
+};
+
 export const createVideoTimestamps = (
   { view, getPos }: NodeViewRendererProps,
   player: ReturnType<typeof createVideoPlayer>,
@@ -47,18 +55,11 @@ export const createVideoTimestamps = (
   const add = button("Add timestamp", () => edit());
   controls.append(add);
   dom.append(panel, list);
-  const canAdd = () =>
-    editable &&
-    Number.isFinite(video.duration) &&
-    video.duration > 0 &&
-    video.hasAttribute("src") &&
-    points.length < MAX_VIDEO_TIMESTAMPS;
+  const canAdd = () => editable && player.available && points.length < MAX_VIDEO_TIMESTAMPS;
+  const hasDuration = () => Number.isFinite(video.duration) && video.duration > 0;
   const updateAdd = () => {
     add.hidden = !panel.hidden || !canAdd();
   };
-  video.addEventListener("durationchange", updateAdd);
-  video.addEventListener("loadedmetadata", updateAdd);
-  video.addEventListener("emptied", updateAdd);
 
   // Highlight the current chapter locally. Playback must never dispatch editor transactions.
   const jumps: HTMLButtonElement[] = [];
@@ -85,16 +86,18 @@ export const createVideoTimestamps = (
 
   function edit(point?: ScribeVideoTimestamp, trigger = add) {
     if (!view.editable || (!point && !canAdd())) return;
-    if (!video.paused) video.pause();
+    player.pause();
     const at = document.createElement("input");
-    at.setAttribute("aria-label", "Timestamp (minutes:seconds)");
-    // Playing from the exact end starts the video over in native players.
-    const lastMs = Math.ceil(video.duration * 1000) - 1;
-    at.value = formatTime(point?.timeMs ?? Math.min(lastMs, Math.floor(video.currentTime * 1000)));
-    at.placeholder = "0:00";
+    at.placeholder = "e.g. 0:15";
+    if (point) {
+      at.value = formatTime(point.timeMs);
+    } else if (hasDuration()) {
+      // Playing from the exact end starts the video over in native players.
+      const lastMs = Math.ceil(video.duration * 1000) - 1;
+      at.value = formatTime(Math.min(lastMs, Math.floor(video.currentTime * 1000)));
+    }
     const label = document.createElement("input");
-    label.placeholder = "Label this moment";
-    label.setAttribute("aria-label", "Timestamp label");
+    label.placeholder = "What happens here?";
     label.maxLength = MAX_TIMESTAMP_LABEL;
     label.value = point?.label ?? "";
     const error = document.createElement("span");
@@ -107,12 +110,19 @@ export const createVideoTimestamps = (
       const next = points.filter((entry) => entry !== point);
       const timeMs = parseTime(at.value);
       if (!remove) {
-        if (!Number.isSafeInteger(timeMs) || timeMs / 1000 >= video.duration) {
-          error.textContent = "Enter a time before the end of the recording, such as 0:05.";
+        if (!Number.isSafeInteger(timeMs)) {
+          error.textContent = "Enter a time like 0:15 or 0:15.250.";
+          at.focus();
+          return;
+        }
+        if (hasDuration() && timeMs / 1000 >= video.duration) {
+          error.textContent = "Enter a time before the end of the recording.";
+          at.focus();
           return;
         }
         if (next.some((entry) => entry.timeMs === timeMs)) {
           error.textContent = "There is already a label at this time.";
+          at.focus();
           return;
         }
         next.push({ timeMs, label: label.value.trim() });
@@ -120,6 +130,7 @@ export const createVideoTimestamps = (
       }
       if (!validTimestamps(next)) {
         error.textContent = "Enter a label for this moment.";
+        label.focus();
         return;
       }
       view.dispatch(
@@ -135,8 +146,8 @@ export const createVideoTimestamps = (
       trigger.focus();
     };
     panel.replaceChildren(
-      at,
-      label,
+      labeledInput("Time (minutes:seconds)", at),
+      labeledInput("Timestamp label", label),
       button("Save", () => commit()),
       button("Cancel", cancel),
     );
@@ -156,8 +167,9 @@ export const createVideoTimestamps = (
     };
     panel.hidden = false;
     updateAdd();
-    label.focus();
-    label.select();
+    const initialFocus = at.value ? label : at;
+    initialFocus.focus();
+    initialFocus.select();
   }
 
   const render = () => {
