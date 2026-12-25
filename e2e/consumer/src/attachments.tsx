@@ -1,9 +1,19 @@
-import { Scribe, type ScribeAttachmentOptions } from "@clevertask/scribe";
-import { Theme } from "@radix-ui/themes";
-import { useMemo, useState } from "react";
+import { Scribe, type ScribeAttachmentOptions, type ScribeRef } from "@clevertask/scribe";
+import { Button, Flex, Text, Theme } from "@radix-ui/themes";
+import { useMemo, useRef, useState } from "react";
+
+const samples = new WeakSet<File>();
 
 /** A local transport fixture: no credentials or external storage services. */
 export const AttachmentsFixture = () => {
+  const scribe = useRef<ScribeRef>(null);
+  const addSample = async () => {
+    const response = await fetch("/sample-video.mp4");
+    if (!response.ok) throw new Error("Could not load the sample recording.");
+    const sample = new File([await response.blob()], "Sample recording.mp4", { type: "video/mp4" });
+    samples.add(sample);
+    scribe.current?.editor.commands.uploadAttachments([sample]);
+  };
   const [editable, setEditable] = useState(true);
   const [pending, setPending] = useState(0);
   const [cancelled, setCancelled] = useState(0);
@@ -14,7 +24,7 @@ export const AttachmentsFixture = () => {
   const attachments = useMemo<ScribeAttachmentOptions>(() => {
     const failed = new Set<string>();
     return {
-      accept: "image/png,image/jpeg,image/webp,application/pdf,text/plain",
+      accept: "image/png,image/jpeg,image/webp,video/mp4,application/pdf,text/plain",
       onPendingChange: setPending,
       cancelUpload: async (uploadId) => {
         setCancelled((count) => count + 1);
@@ -55,6 +65,13 @@ export const AttachmentsFixture = () => {
           mimeType: file.type,
           size: file.size,
           kind: file.type.startsWith("image/") ? "image" : "file",
+          timestamps: samples.has(file)
+            ? [
+                { timeMs: 0, label: "Select tasks" },
+                { timeMs: 5000, label: "Start review" },
+                { timeMs: 55000, label: "Review complete" },
+              ]
+            : undefined,
         };
       },
       resolve: async (attachment, { download }) => ({
@@ -68,15 +85,27 @@ export const AttachmentsFixture = () => {
       <main style={{ maxWidth: 760, margin: "1rem auto", padding: "1rem" }}>
         <h1>Attachments</h1>
         <p>
-          Files stay in this local demo until its server restarts; attach them again after a
-          restart. Nothing is sent to cloud storage.
+          Files stay in this local demo until the server restarts. The one-minute sample includes a
+          50-second wait between starting the review and seeing the result.
         </p>
-        <button type="button" onClick={() => setEditable((value) => !value)}>
-          {editable ? "Read document" : "Edit document"}
-        </button>
-        <output aria-label="Pending uploads">{pending}</output>
-        <output aria-label="Cancelled uploads">{cancelled}</output>
+        <Flex wrap="wrap" align="center" gap="3" mb="4">
+          <Button type="button" variant="soft" onClick={() => setEditable((value) => !value)}>
+            {editable ? "Read document" : "Edit document"}
+          </Button>
+          {editable && (
+            <Button type="button" onClick={addSample}>
+              Insert sample video
+            </Button>
+          )}
+          <Text size="2" color="gray">
+            Pending <output aria-label="Pending uploads">{pending}</output>
+          </Text>
+          <Text size="2" color="gray">
+            Cancelled <output aria-label="Cancelled uploads">{cancelled}</output>
+          </Text>
+        </Flex>
         <Scribe
+          ref={scribe}
           attachments={attachments}
           content={initialContent}
           editable={editable}

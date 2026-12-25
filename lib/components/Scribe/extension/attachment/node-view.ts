@@ -1,21 +1,19 @@
+import type { NodeViewRendererProps } from "@tiptap/core";
 import type { NodeView } from "@tiptap/pm/view";
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import {
   isScribeAttachment,
+  isVideoAttachment,
   pickScribeAttachment,
+  type ScribeAttachment,
   type ScribeAttachmentOptions,
 } from "../../../../attachments";
 
-export const safeAttachmentUrl = (url: string): string => {
-  const parsed = new URL(url, document.baseURI);
-  if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) {
-    throw new Error("The attachment service returned an unsupported URL.");
-  }
-  return parsed.href;
-};
+import { safeAttachmentUrl } from "./url";
+import { createVideoPlayer } from "./video-player";
+import { createVideoTimestamps } from "./video-timestamps";
 
 export const createAttachmentNodeView = (
-  initialNode: ProseMirrorNode,
+  props: NodeViewRendererProps,
   getOptions: () => ScribeAttachmentOptions | undefined,
 ): NodeView & { synchronize: () => void } => {
   const dom = document.createElement("div");
@@ -41,7 +39,16 @@ export const createAttachmentNodeView = (
   caption.append(name, size, download, status, retry);
   dom.append(image, caption);
 
-  let node = initialNode;
+  let node = props.node;
+  let player: ReturnType<typeof createVideoPlayer> | undefined;
+  let timestamps: ReturnType<typeof createVideoTimestamps> | undefined;
+  const removePlayer = () => {
+    timestamps?.destroy();
+    player?.destroy();
+    player?.dom.remove();
+    player = undefined;
+    timestamps = undefined;
+  };
   let disposed = false;
   let sequence = 0;
   let previewController: AbortController | undefined;
@@ -77,6 +84,14 @@ export const createAttachmentNodeView = (
     download.disabled = !resolve;
     retry.hidden = true;
     status.textContent = resolve ? "" : "File unavailable";
+    if (isVideoAttachment(attrs)) {
+      player = createVideoPlayer(
+        () => pickScribeAttachment(node.attrs as ScribeAttachment),
+        getOptions,
+      );
+      timestamps = createVideoTimestamps(props, player, attrs.timestamps);
+      dom.prepend(player.dom);
+    }
     if (attrs.kind !== "image" || !resolve) return;
 
     const controller = new AbortController();
@@ -118,7 +133,12 @@ export const createAttachmentNodeView = (
   };
 
   const synchronize = () => {
-    if (disposed || renderedResolver === getOptions()?.resolve) return;
+    if (disposed) return;
+    if (renderedResolver === getOptions()?.resolve) {
+      timestamps?.synchronize();
+      return;
+    }
+    removePlayer();
     downloadController?.abort();
     image.removeAttribute("src");
     automaticRetryUsed = false;
@@ -171,20 +191,29 @@ export const createAttachmentNodeView = (
     dom,
     synchronize,
     stopEvent: (event) =>
-      event.target instanceof Element && Boolean(event.target.closest("button, a")),
+      event.target instanceof Element && Boolean(event.target.closest("button, a, .scribe-video")),
     ignoreMutation: () => true,
     update(nextNode) {
-      if (nextNode.type !== node.type) return false;
-      const changed = JSON.stringify(nextNode.attrs) !== JSON.stringify(node.attrs);
+      if (
+        nextNode.type !== node.type ||
+        !isScribeAttachment(node.attrs) ||
+        !isScribeAttachment(nextNode.attrs)
+      )
+        return false;
+      // Remount a different file, but keep the current playhead during timestamp edits.
+      if (
+        ["attachmentId", "kind", "mimeType", "name", "size"].some(
+          (key) => nextNode.attrs[key] !== node.attrs[key],
+        )
+      )
+        return false;
+      if (!nextNode.sameMarkup(node)) timestamps?.update(nextNode.attrs.timestamps);
       node = nextNode;
-      if (changed) {
-        automaticRetryUsed = false;
-        void refresh();
-      }
       return true;
     },
     destroy() {
       disposed = true;
+      removePlayer();
       sequence++;
       previewController?.abort();
       downloadController?.abort();

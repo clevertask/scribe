@@ -1,15 +1,29 @@
 import { Node } from "@tiptap/core";
-import { isScribeAttachment, type ScribeAttachment } from "../../../../attachments.js";
+import {
+  isScribeAttachment,
+  pickScribeAttachment,
+  type ScribeAttachment,
+} from "../../../../attachments.js";
 
 export const readAttachmentElement = (element: HTMLElement): ScribeAttachment | null => {
+  const encoded = element.getAttribute("data-timestamps");
+  let timestamps: unknown;
+  if (encoded !== null) {
+    try {
+      timestamps = JSON.parse(encoded);
+    } catch {
+      return null;
+    }
+  }
   const value = {
     attachmentId: element.getAttribute("data-attachment-id"),
     name: element.getAttribute("data-name"),
     mimeType: element.getAttribute("data-mime-type"),
     size: Number(element.getAttribute("data-size") ?? NaN),
     kind: element.getAttribute("data-kind"),
+    timestamps,
   };
-  return isScribeAttachment(value) ? value : null;
+  return isScribeAttachment(value) ? pickScribeAttachment(value) : null;
 };
 
 export const attachmentHtmlAttributes = (attrs: ScribeAttachment) => ({
@@ -19,6 +33,12 @@ export const attachmentHtmlAttributes = (attrs: ScribeAttachment) => ({
   "data-mime-type": attrs.mimeType,
   "data-size": String(attrs.size),
   "data-kind": attrs.kind,
+  ...(attrs.timestamps?.length && {
+    // Keep literal angle brackets out of exports even in headless HTML serializers.
+    "data-timestamps": JSON.stringify(pickScribeAttachment(attrs).timestamps)
+      .replace(/</g, "\\u003c")
+      .replace(/>/g, "\\u003e"),
+  }),
 });
 
 /** Identical persistent schema for interactive and headless consumers. */
@@ -35,6 +55,8 @@ export const ScribeAttachmentSchema = Node.create({
       mimeType: { default: "", rendered: false },
       size: { default: 0, rendered: false },
       kind: { default: "file", rendered: false },
+      // Only read the validated data attribute, never an arbitrary HTML "timestamps" value.
+      timestamps: { default: undefined, rendered: false, parseHTML: () => null },
     };
   },
   parseHTML() {

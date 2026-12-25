@@ -28,7 +28,7 @@ describe("attachment slash command", () => {
         <Scribe ref={ref} attachments={options} />
       </Theme>,
     );
-    for (const query of ["attach", "upload", "file", "image", "document"]) {
+    for (const query of ["attach", "upload", "file", "image", "document", "video"]) {
       expect(getAttachmentCommand(editor, query)).toBeDefined();
     }
     const command = getAttachmentCommand(editor)!;
