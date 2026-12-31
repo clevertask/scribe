@@ -37,13 +37,11 @@ export const getEmojiSuggestions = (emojis: readonly EmojiItem[], query: string)
 
   const normalizedQuery = query.toLowerCase();
 
-  return (
-    emojis
-      .map((item) => ({ item, rank: getMatchRank(item, normalizedQuery) }))
-      .filter(({ rank }) => rank !== -1)
-      // Keep the dataset's order for equally relevant matches.
-      .sort((left, right) => left.rank - right.rank)
-      .slice(0, SUGGESTION_LIMIT)
-      .map(({ item }) => item)
-  );
+  return emojis
+    .map((item) => ({ item, rank: getMatchRank(item, normalizedQuery) }))
+    .filter(({ rank }) => rank !== -1)
+    // Keep the dataset's order for equally relevant matches.
+    .sort((left, right) => left.rank - right.rank)
+    .slice(0, SUGGESTION_LIMIT)
+    .map(({ item }) => item);
 };
